@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aura Scanner Game</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+        body {
+            font-family: 'Orbitron', monospace;
+            background: linear-gradient(135deg, #0a0a0a, #1a1a2e, #16213e);
+            background-attachment: fixed;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+        .container {
+            text-align: center;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.5), inset 0 0 50px rgba(0, 255, 255, 0.1);
+            border: 2px solid #00ffff;
+            max-width: 600px;
+            width: 90%;
+            position: relative;
+        }
+        .container::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, #00ffff, #ff00ff, #ffff00, #00ffff);
+            border-radius: 22px;
+            z-index: -1;
+            animation: borderGlow 3s linear infinite;
+        }
+        @keyframes borderGlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .auth-container {
+            display: block;
+        }
+        .game-container {
+            display: none;
+        }
+        .logged-in .auth-container {
+            display: none;
+        }
+        .logged-in .game-container {
+            display: block;
+        }
+        .owner-mode {
+            display: none;
+        }
+        .logged-in.owner .owner-mode {
+            display: block;
+        }
+        .cutscene {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(0,0,0,0.9) 0%, rgba(0,0,0,1) 100%);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            flex-direction: column;
+            color: white;
+            font-size: 24px;
+            overflow: hidden;
+        }
+        .cutscene.active {
+            display: flex;
+        }
+        .cutscene-stars {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .star {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 2s infinite;
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: 0; transform: scale(0); }
+            50% { opacity: 1; transform: scale(1); }
+        }
+        .cutscene-smoke {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: smoke 4s ease-in-out infinite;
+            filter: blur(20px);
+        }
+        @keyframes smoke {
+            0% { transform: scale(1) rotate(0deg); opacity: 0.5; }
+            50% { transform: scale(1.2) rotate(180deg); opacity: 0.8; }
+            100% { transform: scale(1) rotate(360deg); opacity: 0.5; }
+        }
+        .cutscene-wheel {
+            width: 200px;
+            height: 200px;
+            border: 10px solid #fff;
+            border-top: 10px solid #00ff00;
+            border-radius: 50%;
+            animation: spin 2s linear infinite;
+            z-index: 10;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .cutscene-text {
+            margin-top: 20px;
+            animation: fadeIn 1s ease-in-out;
+            z-index: 10;
+            text-shadow: 0 0 10px #fff;
+        }
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        input {
+            padding: 12px;
+            margin: 8px;
+            width: 80%;
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        input:focus {
+            border-color: #ff00ff;
+            box-shadow: 0 0 10px rgba(255, 0, 255, 0.5);
+        }
+        .command-input {
+            width: 60%;
+        }
+        .command-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .command-panel div {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .command-panel label {
+            min-width: 120px;
+        }
+        .command-panel input {
+            width: 150px;
+        }
+        button {
+            padding: 15px 30px;
+            font-size: 18px;
+            background: linear-gradient(45deg, #00ffff, #ff00ff);
+            color: #000;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 8px;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: left 0.5s;
+        }
+        button:hover::before {
+            left: 100%;
+        }
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.8);
+        }
+        button:active {
+            transform: scale(0.95);
+        }
+        .button-container {
+            margin-bottom: 20px;
+        }
+        .result-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 20px;
+        }
+        #result {
+            font-size: 48px;
+            font-weight: bold;
+            color: #00ffff;
+            min-width: 200px;
+            text-align: center;
+            position: relative;
+            text-shadow: 0 0 20px #00ffff;
+        }
+        #result::before {
+            content: '';
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            right: -10px;
+            bottom: -10px;
+            background: radial-gradient(circle, rgba(0,255,255,0.3) 0%, rgba(0,255,255,0.1) 50%, transparent 70%);
+            border-radius: 50%;
+            filter: blur(10px);
+            z-index: -1;
+            animation: fog 3s ease-in-out infinite alternate;
+        }
+        @keyframes fog {
+            0% { opacity: 0.5; transform: scale(1); }
+            100% { opacity: 1; transform: scale(1.1); }
+        }
+        .scanning {
+            animation: scanningEffect 0.5s ease-in-out infinite alternate;
+        }
+        @keyframes scanningEffect {
+            0% { color: #00ffff; text-shadow: 0 0 10px #00ffff; }
+            100% { color: #ff00ff; text-shadow: 0 0 20px #ff00ff, 0 0 30px #ff00ff; }
+        }
+        #bestAura {
+            color: #ffff00;
+            font-size: 18px;
+            margin-top: 10px;
+            text-shadow: 0 0 10px #ffff00;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 style="font-size: 36px; margin-bottom: 20px; text-shadow: 0 0 20px #00ffff;">Aura Scanner</h1>
+        <div class="auth-container">
+            <input type="text" id="username" placeholder="Username">
+            <input type="password" id="password" placeholder="Password">
+            <button onclick="login()">Login</button>
+            <button onclick="register()">Register</button>
+        </div>
+        <div class="game-container">
+            <p style="font-size: 16px; margin-bottom: 20px; color: #cccccc;">Click the button to dramatically generate your aura!</p>
+            <div class="button-container">
+                <button onclick="scanAura()">Scan My Aura</button>
+            </div>
+            <div class="result-container">
+                <div id="result">0</div>
+            </div>
+            <div id="bestAura">Best Aura: 0</div>
+            <div class="owner-mode">
+                <h3 style="color: #ff00ff; text-shadow: 0 0 10px #ff00ff;">Owner Commands Panel</h3>
+                <div class="command-panel">
+                    <div>
+                        <label>Set Luck Multiplier:</label>
+                        <input type="number" id="luckInput" placeholder="e.g. 2" min="0.1" step="0.1">
+                        <button onclick="setLuck()">Set Luck</button>
+                        <button onclick="resetLuck()">Reset Luck</button>
+                    </div>
+                    <div>
+                        <button onclick="viewUsers()">View Users</button>
+                        <button onclick="stats()">Stats</button>
+                        <button onclick="help()">Help</button>
+                        <button onclick="ownerAura()">Owner Aura</button>
+                    </div>
+                    <div>
+                        <label>Delete User:</label>
+                        <input type="text" id="deleteUserInput" placeholder="Username">
+                        <button onclick="deleteUser()">Delete User</button>
+                    </div>
+                    <div>
+                        <label>Set Aura:</label>
+                        <input type="text" id="setAuraUser" placeholder="Username">
+                        <input type="number" id="setAuraValue" placeholder="Aura Value">
+                        <button onclick="setAura()">Set Aura</button>
+                    </div>
+                    <div>
+                        <label>Broadcast:</label>
+                        <input type="text" id="broadcastInput" placeholder="Message">
+                        <button onclick="broadcast()">Broadcast</button>
+                    </div>
+                    <div>
+                        <button onclick="clearAll()">Clear All Users</button>
+                    </div>
+                </div>
+                <div id="commandOutput"></div>
+            </div>
+            <button onclick="logout()">Logout</button>
+        </div>
+        <div class="cutscene" id="cutscene">
+            <div class="cutscene-stars" id="cutsceneStars"></div>
+            <div class="cutscene-smoke"></div>
+            <div class="cutscene-wheel"></div>
+            <div class="cutscene-text" id="cutsceneText">Rolling for Owner Aura...</div>
+        </div>
+    </div>
+
+    <script>
+        let users = {};
+        localStorage.setItem('auraUsers', JSON.stringify(users)); // Reset all accounts
+        let currentUser = localStorage.getItem('currentUser');
+
+        if (currentUser) {
+            document.body.classList.add('logged-in');
+            if (users[currentUser] && users[currentUser].isOwner) {
+                document.body.classList.add('owner');
+            }
+            updateBestAura();
+        }
+
+        function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            if (users[username] && users[username].password === password) {
+                currentUser = username;
+                localStorage.setItem('currentUser', currentUser);
+                document.body.classList.add('logged-in');
+                if (users[username].isOwner) {
+                    document.body.classList.add('owner');
+                }
+                updateBestAura();
+                alert('Logged in successfully!');
+            } else {
+                alert('Invalid username or password');
+            }
+        }
+
+        function register() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            if (username && password) {
+                if (users[username]) {
+                    alert('Username already exists');
+                } else {
+                    users[username] = { password: password, bestAura: 0, isOwner: Object.keys(users).length === 0 }; // First user is owner
+                    localStorage.setItem('auraUsers', JSON.stringify(users));
+                    alert('Registered successfully! Please login.');
+                }
+            } else {
+                alert('Please enter username and password');
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+            document.body.classList.remove('logged-in', 'owner');
+            document.getElementById('result').innerText = '0';
+        }
+
+        function updateBestAura() {
+            if (currentUser && users[currentUser]) {
+                document.getElementById('bestAura').innerText = 'Best Aura: ' + users[currentUser].bestAura;
+            }
+        }
+
+        let ownerLuckMultiplier = 1; // Default luck multiplier
+
+        function scanAura() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.classList.add('scanning');
+            // Luck-based random level with average 100: exponential distribution, modified by owner luck
+            let level = Math.floor(-Math.log(Math.random()) * 100 * ownerLuckMultiplier);
+            let description = "";
+            if (level === 0) {
+                description = "No Aura";
+            } else if (level <= 100) {
+                description = "Low Aura";
+            } else if (level <= 1000) {
+                description = "Average Aura";
+            } else if (level < 100000) {
+                description = "Sigma Aura";
+            } else if (level < 99999999999) {
+                description = "Legend Aura";
+            } else {
+                description = "Aura God";
+            }
+            setTimeout(() => {
+                resultDiv.innerText = level + " - " + description;
+                resultDiv.classList.remove('scanning');
+                if (currentUser && level > users[currentUser].bestAura) {
+                    users[currentUser].bestAura = level;
+                    localStorage.setItem('auraUsers', JSON.stringify(users));
+                    updateBestAura();
+                }
+            }, 500); // Delay for effect
+        }
+
+        function setLuck() {
+            const multiplier = parseFloat(document.getElementById('luckInput').value);
+            if (!isNaN(multiplier) && multiplier > 0) {
+                ownerLuckMultiplier = multiplier;
+                document.getElementById('commandOutput').innerText = `Luck multiplier set to ${multiplier}`;
+            } else {
+                document.getElementById('commandOutput').innerText = 'Invalid multiplier';
+            }
+        }
+
+        function resetLuck() {
+            ownerLuckMultiplier = 1;
+            document.getElementById('commandOutput').innerText = 'Luck multiplier reset to 1';
+        }
+
+        function viewUsers() {
+            document.getElementById('commandOutput').innerText = 'Users: ' + Object.keys(users).join(', ');
+        }
+
+        function deleteUser() {
+            const user = document.getElementById('deleteUserInput').value.trim();
+            if (users[user]) {
+                delete users[user];
+                localStorage.setItem('auraUsers', JSON.stringify(users));
+                document.getElementById('commandOutput').innerText = `User ${user} deleted`;
+            } else {
+                document.getElementById('commandOutput').innerText = 'User not found';
+            }
+        }
+
+        function setAura() {
+            const user = document.getElementById('setAuraUser').value.trim();
+            const aura = parseInt(document.getElementById('setAuraValue').value);
+            if (users[user] && !isNaN(aura)) {
+                users[user].bestAura = aura;
+                localStorage.setItem('auraUsers', JSON.stringify(users));
+                document.getElementById('commandOutput').innerText = `Set ${user}'s best aura to ${aura}`;
+            } else {
+                document.getElementById('commandOutput').innerText = 'User not found or invalid aura';
+            }
+        }
+
+        function broadcast() {
+            const message = document.getElementById('broadcastInput').value.trim();
+            if (message) {
+                alert('Broadcast: ' + message);
+                document.getElementById('commandOutput').innerText = 'Broadcast sent';
+            } else {
+                document.getElementById('commandOutput').innerText = 'Enter a message';
+            }
+        }
+
+        function clearAll() {
+            if (confirm('Are you sure you want to clear all users?')) {
+                users = {};
+                localStorage.setItem('auraUsers', JSON.stringify(users));
+                document.getElementById('commandOutput').innerText = 'All users cleared';
+            }
+        }
+
+        function stats() {
+            const totalUsers = Object.keys(users).length;
+            const totalScans = Object.values(users).reduce((sum, u) => sum + (u.scans || 0), 0);
+            document.getElementById('commandOutput').innerText = `Total users: ${totalUsers}, Total scans: ${totalScans}`;
+        }
+
+        function help() {
+            document.getElementById('commandOutput').innerText = 'Use the buttons above to execute commands. Luck affects aura generation for all users.';
+        }
+
+        function ownerAura() {
+            const cutscene = document.getElementById('cutscene');
+            const cutsceneText = document.getElementById('cutsceneText');
+            const cutsceneStars = document.getElementById('cutsceneStars');
+            cutsceneStars.innerHTML = '';
+            // Generate random stars
+            for (let i = 0; i < 50; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 2 + 's';
+                cutsceneStars.appendChild(star);
+            }
+            cutscene.classList.add('active');
+            cutsceneText.innerText = 'Rolling for Owner Aura...';
+            setTimeout(() => {
+                // Simulate rolling for a rare aura
+                const rareAuras = [
+                    'Mythical Aura - Unleashed!',
+                    'Divine Aura - Ascended!',
+                    'Celestial Aura - Blessed!',
+                    'Eternal Aura - Immortal!',
+                    'Supreme Aura - Dominated!'
+                ];
+                const result = rareAuras[Math.floor(Math.random() * rareAuras.length)];
+                cutsceneText.innerText = result;
+                setTimeout(() => {
+                    cutscene.classList.remove('active');
+                    document.getElementById('commandOutput').innerText = 'Owner Aura rolled: ' + result;
+                }, 2000);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
